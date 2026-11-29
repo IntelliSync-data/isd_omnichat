@@ -1,0 +1,96 @@
+  name: Update ISD Omnichat Workplace
+
+  on:
+    push:
+      branches:
+        - workplace
+
+  jobs:
+    update:
+      runs-on: ubuntu-latest
+
+      steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Deploy isd_omnichat to Server
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.WORKPLACE_HOST }}
+          username: ${{ secrets.WORKPLACE_USERNAME }}
+          key: ${{ secrets.WORKPLACE_SSH_KEY }}
+          script_stop: true
+          script: |
+            # The repo is the module itself: keep the clone OUTSIDE the addons path,
+            # otherwise Odoo sees isd_omnichat twice
+            REPO_URL=https://github.com/IntelliSync-data/isd_omnichat.git
+            REPO_DIR=/home/ubuntu/repos/isd_omnichat
+            if [ ! -d $REPO_DIR/.git ]; then
+              mkdir -p /home/ubuntu/repos
+              git clone --branch workplace "$REPO_URL" $REPO_DIR
+            else
+              sudo -u ubuntu bash -c "cd $REPO_DIR && git remote set-url origin $REPO_URL && git fetch origin && git reset --hard origin/workplace"
+            fi
+
+            # Sync the module into custom_addons (including deletions)
+            sudo mkdir -p /home/ubuntu/custom_addons/isd_omnichat
+            sudo rsync -a --delete --delete-excluded \
+              --exclude='.git' --exclude='.github' --exclude='__pycache__' \
+              $REPO_DIR/ /home/ubuntu/custom_addons/isd_omnichat/
+
+            # Old clone inside odoo18/addons: it comes first in the addons path and
+            # would hide custom_addons/isd_omnichat, so it must go
+            if [ -d /home/ubuntu/odoo18/addons/isd_omnichat/.git ]; then
+              sudo rm -rf /home/ubuntu/odoo18/addons/isd_omnichat
+            fi
+
+      - name: Update isd_omnichat Module
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.WORKPLACE_HOST }}
+          username: ${{ secrets.WORKPLACE_USERNAME }}
+          key: ${{ secrets.WORKPLACE_SSH_KEY }}
+          script: |
+            # -u FIRST: a new version may add columns; any other
+            # command that loads the registry before -u fails on the missing column
+            echo "Updating isd_omnichat module..."
+            sudo -u ubuntu /home/ubuntu/odoo-venv/bin/python /home/ubuntu/odoo18/odoo-bin -c /etc/odoo/odoo.conf -d ${{ secrets.WORKPLACE_DB_NAME }} -u isd_omnichat --stop-after-init --no-http
+            if [ $? -ne 0 ]; then
+              echo "Module update FAILED"
+              exit 1
+            fi
+
+            echo "Updating apps list..."
+            echo "env['ir.module.module'].update_list(); env.cr.commit()" | sudo -u ubuntu /home/ubuntu/odoo-venv/bin/python /home/ubuntu/odoo18/odoo-bin shell -c /etc/odoo/odoo.conf -d ${{ secrets.WORKPLACE_DB_NAME }} --no-http
+            if [ $? -ne 0 ]; then
+              echo "update_list() FAILED"
+              exit 1
+            fi
+
+      - name: Restart Odoo Service
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.WORKPLACE_HOST }}
+          username: ${{ secrets.WORKPLACE_USERNAME }}
+          key: ${{ secrets.WORKPLACE_SSH_KEY }}
+          script: |
+            sudo systemctl restart odoo
+
+      - name: Verify Odoo Service
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.WORKPLACE_HOST }}
+          username: ${{ secrets.WORKPLACE_USERNAME }}
+          key: ${{ secrets.WORKPLACE_SSH_KEY }}
+          script: |
+            sleep 5
+            if sudo systemctl is-active --quiet odoo; then
+              echo "Odoo restarted successfully"
+            else
+              echo "Odoo failed to restart"
+              echo "=== systemctl status ==="
+              sudo systemctl status odoo --no-pager
+              echo "=== Last 50 lines of Odoo log ==="
+              sudo tail -n 50 /var/log/odoo/odoo.log
+              exit 1
+            fi
