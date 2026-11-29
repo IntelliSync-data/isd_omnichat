@@ -41,13 +41,18 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Webhook">
-                            <div colspan="2" class="text-muted small mb-2">
+                            <!-- The address only answers once the account is saved: until then
+                                 the platform's check would get a 404 -->
+                            <div colspan="2" class="text-muted small mb-2" invisible="id">
+                                Save the account to get its webhook address.
+                            </div>
+                            <div colspan="2" class="text-muted small mb-2" invisible="not id">
                                 Paste this address into the platform's developer settings
                                 <span invisible="platform != 'telegram'">(Telegram: "Test Connection" registers it for you)</span>.
                             </div>
-                            <field name="webhook_url" widget="CopyClipboardChar" string="Webhook URL"/>
+                            <field name="webhook_url" widget="CopyClipboardChar" string="Webhook URL" invisible="not id"/>
                             <button name="action_new_webhook_token" type="object" string="New Address" class="btn-link p-0"
-                                    colspan="2" confirm="The old address stops working. Continue?"/>
+                                    colspan="2" confirm="The old address stops working. Continue?" invisible="not id"/>
                         </group>
                     </group>
                     <notebook>

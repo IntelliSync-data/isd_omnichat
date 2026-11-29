@@ -46,7 +46,7 @@ Thông tin kết nối (token, secret) chỉ Manager đọc được.
 
 1. Đặt tên (ví dụ "Zalo Kinh Doanh 1"), chọn nền tảng, chọn **Nhân viên** được thấy tài khoản.
 2. Tab **Kết nối**: nhập thông tin của nền tảng (các ô đổi tên theo nền tảng).
-3. Chép **Webhook URL** dán vào trang developer của nền tảng (Telegram không cần, xem bên dưới).
+3. Bấm **Lưu**, rồi chép **Webhook URL** dán vào trang developer của nền tảng (Telegram không cần, xem bên dưới). Địa chỉ chỉ hiện sau khi lưu, vì trước đó nền tảng gọi vào sẽ nhận 404.
 4. Bấm **Kiểm tra kết nối**.
 
 | Nền tảng | Nhập | Webhook |

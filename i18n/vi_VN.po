@@ -1210,6 +1210,11 @@ msgid "Reopen"
 msgstr "Mở lại"
 
 #. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid "Save the account to get its webhook address."
+msgstr "Lưu tài khoản để có địa chỉ webhook."
+
+#. module: isd_omnichat
 #. odoo-javascript
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "Save"
