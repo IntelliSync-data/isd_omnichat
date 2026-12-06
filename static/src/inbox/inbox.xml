@@ -308,7 +308,7 @@
                             </button>
                             <input type="file" class="d-none" multiple="multiple" t-ref="file" t-on-change="onFiles"/>
                             <textarea t-ref="composer" class="o_oc_input" rows="1"
-                                      placeholder="Write a message… (type \ for quick replies)"
+                                      placeholder="Write a message…"
                                       t-on-input="onComposerInput" t-on-keydown="onComposerKeydown"
                                       t-on-blur="onComposerBlur"/>
                             <button class="btn btn-primary o_oc_send" t-on-click="send"

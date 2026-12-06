@@ -1765,8 +1765,8 @@ msgstr "Hãy nhập tin nhắn hoặc đính kèm tệp."
 #. module: isd_omnichat
 #. odoo-javascript
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
-msgid "Write a message… (type \\ for quick replies)"
-msgstr "Nhập tin nhắn… (gõ \\ để dùng tin nhắn nhanh)"
+msgid "Write a message…"
+msgstr "Nhập tin nhắn…"
 
 #. module: isd_omnichat
 #. odoo-javascript
