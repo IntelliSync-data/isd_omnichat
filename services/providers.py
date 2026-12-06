@@ -344,11 +344,49 @@ class FacebookProvider(Provider):
         name = data.get('name') or ' '.join(filter(None, [data.get('first_name'), data.get('last_name')]))
         return {'name': name, 'avatar_url': data.get('profile_pic') or ''}
 
+    # What a page token needs for Omnichat: read and send messages, subscribe the page
+    REQUIRED_SCOPES = ('pages_messaging',)
+
     def test_connection(self):
-        data = self._call('GET', '/me', params={'fields': 'id,name'})
-        if data.get('id') and not self.account.external_id:
-            self.account.sudo().external_id = data['id']
-        return data.get('name') or data.get('id') or 'OK'
+        """Checks the page token through /debug_token with the app's own token. This needs no
+        page permission at all, so a token made in the Messenger settings (which has only the
+        messaging permissions, not pages_read_engagement) passes, and it checks the App ID and
+        App Secret on the way."""
+        account = self.account.sudo()
+        if not (account.app_id and account.app_secret and account.access_token):
+            raise ProviderError('Fill in the Facebook App ID, App Secret and Page Access Token')
+        data = _json(_http('GET', self.GRAPH + '/debug_token', params={
+            'input_token': account.access_token,
+            'access_token': '%s|%s' % (account.app_id, account.app_secret),
+        }))
+        if data.get('error'):
+            error = data['error']
+            raise ProviderError('Facebook %s: %s (check the App ID and App Secret)'
+                                % (error.get('code'), error.get('message')))
+        info = data.get('data') or {}
+        if not info.get('is_valid'):
+            reason = (info.get('error') or {}).get('message') or 'expired or revoked'
+            raise ProviderError('The Page Access Token is not valid: %s' % reason)
+        if str(info.get('app_id') or '') != str(account.app_id):
+            raise ProviderError('The token was made for app %s, not for App ID %s'
+                                % (info.get('app_id'), account.app_id))
+        if (info.get('type') or '').upper() != 'PAGE':
+            raise ProviderError('This is a %s token: use the Page Access Token of the page'
+                                % (info.get('type') or 'non-page').lower())
+        page_id = str(info.get('profile_id') or '')
+        if account.external_id and page_id and page_id != str(account.external_id):
+            raise ProviderError('The token belongs to page %s, not to Page ID %s' % (page_id, account.external_id))
+        missing = [scope for scope in self.REQUIRED_SCOPES if scope not in (info.get('scopes') or [])]
+        if missing:
+            raise ProviderError('The token lacks the permission %s' % ', '.join(missing))
+        if page_id and not account.external_id:
+            account.external_id = page_id
+        # The page name needs pages_read_engagement, which Omnichat does not otherwise use
+        try:
+            name = self._call('GET', '/me', params={'fields': 'name'}).get('name')
+        except Exception:  # noqa: BLE001
+            name = False
+        return name or page_id or 'OK'
 
 
 # --------------------------------------------------- WhatsApp Cloud API

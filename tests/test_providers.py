@@ -95,6 +95,34 @@ class TestProviders(OmnichatCase):
             with self.assertRaisesRegex(ProviderError, '24h'):
                 self.facebook._provider().send_text(conv, 'Late')
 
+    def test_facebook_connection_check_needs_only_messaging(self):
+        """A token from the Messenger settings has no pages_read_engagement: it must still pass."""
+        provider = self.facebook._provider()
+        good = {'is_valid': True, 'app_id': 'fbapp', 'type': 'PAGE', 'profile_id': 'page1',
+                'scopes': ['pages_messaging', 'pages_manage_metadata', 'pages_show_list']}
+        no_name = FakeResponse({'error': {'code': 100, 'message': "requires the 'pages_read_engagement' permission"}})
+        with self.network() as net:
+            net.on('/debug_token', FakeResponse({'data': good}))
+            net.on('/me', no_name)
+            self.assertEqual(provider.test_connection(), 'page1')
+            call = net.sent('/debug_token')[0]['params']
+            self.assertEqual((call['input_token'], call['access_token']), ('pagetoken', 'fbapp|fbsecret'))
+            net.on('/me', FakeResponse({'name': 'Language Readiness', 'id': 'page1'}))
+            self.assertEqual(provider.test_connection(), 'Language Readiness')
+            for data, error in [
+                (dict(good, is_valid=False, error={'message': 'Session has expired'}), 'expired'),
+                (dict(good, type='USER'), 'user token'),
+                (dict(good, app_id='other'), 'app other'),
+                (dict(good, profile_id='page2'), 'page page2'),
+                (dict(good, scopes=['pages_show_list']), 'pages_messaging'),
+            ]:
+                net.on('/debug_token', FakeResponse({'data': data}))
+                with self.assertRaisesRegex(ProviderError, error):
+                    provider.test_connection()
+            net.on('/debug_token', FakeResponse({'error': {'code': 190, 'message': 'Invalid OAuth access token'}}))
+            with self.assertRaisesRegex(ProviderError, 'App Secret'):
+                provider.test_connection()
+
     # -------------------------------------------------------------- WhatsApp
     def test_whatsapp_parse_messages_buttons_and_statuses(self):
         payload = {'entry': [{'changes': [{'value': {
