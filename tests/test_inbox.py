@@ -3,7 +3,6 @@ import base64
 import hashlib
 import json
 from datetime import timedelta
-
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -83,12 +82,17 @@ class TestInbox(OmnichatCase):
         self.assertEqual(message.conversation_id.last_message_preview, '[Image]')
 
     def test_echo_is_stored_as_sent_from_the_app(self):
-        with self.network() as net:
+        sent = []
+        Partner = type(self.env['res.partner'])
+        with self.network() as net, patch.object(Partner, '_bus_send', lambda partners, kind, payload: sent.append(
+                (partners.ids, kind, payload['message_id']))):
             self.zalo_ok(net)
             self.receive(self.zalo, [providers.event('echo', user_id='u1', text='Trả lời từ app Zalo', msg_id='e1')])
         message = self.Conversation.search([('account_id', '=', self.zalo.id)]).message_ids
         self.assertEqual((message.direction, message.author_kind, message.state), ('out', 'app', 'sent'))
         self.assertEqual(message.conversation_id.unread_count, 0)
+        # The open inbox shows it without a reload
+        self.assertIn((self.agent.partner_id.ids, 'isd_omnichat/update', message.id), sent)
 
     def test_partner_found_by_phone(self):
         partner = self.env['res.partner'].create({'name': 'Chị Thảo', 'mobile': '+84 909 888 999'})

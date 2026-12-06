@@ -109,7 +109,9 @@ class OmnichatConversation(models.Model):
             conv = self._omni_get_or_create(account, ev)
             if ev['kind'] == 'echo':
                 # Sent from the platform's own app, not through Odoo: never charged
-                conv.with_context(isd_credit_skip=True)._omni_add_message('out', ev, author='app')
+                message = conv.with_context(isd_credit_skip=True)._omni_add_message('out', ev, author='app')
+                # Open inboxes show it at once, like any other message
+                conv._omni_notify(message=message)
                 notes.append('echo')
                 continue
             message = conv._omni_add_message('in', ev)
