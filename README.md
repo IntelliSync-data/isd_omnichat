@@ -107,6 +107,20 @@ Không cần code thêm. Trong **Credit → Cấu hình → Prices**:
 
 Tin khách gửi đến không bao giờ bị tính hay bị chặn. Tin nhân viên trả lời từ app gốc (echo), tin chuyển nhân viên và tin "khi AI không trả lời được" không tính credit. Hết credit thì nhân viên không gửi được, còn AI chuyển hội thoại cho người.
 
+## Cấu trúc repo và deploy
+
+Gốc repo **chính là module** (không có thư mục con), khác `isd_ai_chatbot` (repo chứa 2 module con).
+
+| Server | Clone repo | Thư mục addons |
+|---|---|---|
+| bloompod | `~/addons-system/isd_omnichat` | `~/custom-addons/isd_omnichat` |
+| ehub | `/opt/addons-system/isd_omnichat` | `/opt/custom-addons/isd_omnichat` |
+| workplace | `/home/ubuntu/repos/isd_omnichat` | `/home/ubuntu/custom_addons/isd_omnichat` |
+
+Clone nằm **ngoài** addons path, nếu không Odoo thấy `isd_omnichat` hai lần. GitHub Actions rsync gốc repo sang thư mục addons, bỏ `.git` và `.github`, rồi chạy `-u` trước, `update_list` sau.
+
+Kênh **Website** cần cài thêm `isd_ai_chatbot` (widget nằm bên đó); hai module không phụ thuộc nhau.
+
 ## Kiểm thử
 
 ```bash

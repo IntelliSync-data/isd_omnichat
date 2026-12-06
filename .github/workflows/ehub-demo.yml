@@ -21,21 +21,23 @@
           key: ${{ secrets.EHUB_SSH_KEY }}
           script_stop: true
           script: |
-            # Clone if not exists, otherwise update
-            if [ ! -d /opt/addons-system/isd_omnichat ]; then
+            # Repo layout: the repo root IS the module (no subfolder)
+            # Clone : /opt/addons-system/isd_omnichat  (outside the addons path, owned by odoo)
+            # Addons: /opt/custom-addons/isd_omnichat  (rsync without .git / .github)
+            REPO_DIR=/opt/addons-system/isd_omnichat
+            if [ ! -d $REPO_DIR/.git ]; then
               sudo mkdir -p /opt/addons-system
               sudo chown odoo:odoo /opt/addons-system
-              sudo -u odoo git clone git@github-odoo:IntelliSync-data/isd_omnichat.git /opt/addons-system/isd_omnichat
-              cd /opt/addons-system/isd_omnichat && git checkout ehub
+              sudo -u odoo git clone --branch ehub git@github-odoo:IntelliSync-data/isd_omnichat.git $REPO_DIR
             else
-              # ubuntu only have permission to run git commands, so we need to use sudo -u odoo to run git commands as odoo user
-              sudo -u odoo bash -c "cd /opt/addons-system/isd_omnichat && git fetch origin && git reset --hard origin/ehub" 
+              # git runs as odoo: the clone belongs to odoo
+              sudo -u odoo bash -c "cd $REPO_DIR && git fetch origin && git reset --hard origin/ehub"
             fi
 
-            # Sync isd_omnichat directory with rsync (including deletions)
             sudo mkdir -p /opt/custom-addons/isd_omnichat
-            sudo rsync -av --delete \
-              /opt/addons-system/isd_omnichat/ /opt/custom-addons/isd_omnichat/
+            sudo rsync -a --delete --delete-excluded \
+              --exclude='.git' --exclude='.github' --exclude='__pycache__' \
+              $REPO_DIR/ /opt/custom-addons/isd_omnichat/
 
       - name: Update isd_omnichat Module
         uses: appleboy/ssh-action@master
@@ -44,14 +46,21 @@
           username: ${{ secrets.EHUB_USERNAME }}
           key: ${{ secrets.EHUB_SSH_KEY }}
           script: |
-            echo "Updating apps list..."
-            echo "env['ir.module.module'].update_list(); env.cr.commit()" | sudo -u odoo /opt/odoo-venv/bin/python /opt/odoo18/odoo-bin shell -c /etc/odoo/odoo.conf -d ${{ secrets.EHUB_DB_NAME }} --no-http
+            # -u FIRST: a new version may add columns; any other command that loads
+            # the registry before -u can fail on the missing column.
             # A module that is not installed yet is skipped by -u: install it once from Apps
             echo "Updating isd_omnichat module..."
             sudo -u odoo /opt/odoo-venv/bin/python /opt/odoo18/odoo-bin -c /etc/odoo/odoo.conf -d ${{ secrets.EHUB_DB_NAME }} -u isd_omnichat --stop-after-init --no-http
             if [ $? -ne 0 ]; then
               echo "Module update FAILED, last lines of the Odoo log:"
               sudo tail -n 60 /var/log/odoo/odoo.log
+              exit 1
+            fi
+
+            echo "Updating apps list..."
+            echo "env['ir.module.module'].update_list(); env.cr.commit()" | sudo -u odoo /opt/odoo-venv/bin/python /opt/odoo18/odoo-bin shell -c /etc/odoo/odoo.conf -d ${{ secrets.EHUB_DB_NAME }} --no-http
+            if [ $? -ne 0 ]; then
+              echo "update_list() FAILED"
               exit 1
             fi
 

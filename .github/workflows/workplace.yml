@@ -21,8 +21,10 @@
           key: ${{ secrets.WORKPLACE_SSH_KEY }}
           script_stop: true
           script: |
-            # The repo is the module itself: keep the clone OUTSIDE the addons path,
-            # otherwise Odoo sees isd_omnichat twice
+            # Repo layout: the repo root IS the module (no subfolder)
+            # Clone : /home/ubuntu/repos/isd_omnichat    (outside the addons path,
+            #         otherwise Odoo sees isd_omnichat twice)
+            # Addons: /home/ubuntu/custom_addons/isd_omnichat (rsync without .git / .github)
             REPO_URL=https://github.com/IntelliSync-data/isd_omnichat.git
             REPO_DIR=/home/ubuntu/repos/isd_omnichat
             if [ ! -d $REPO_DIR/.git ]; then

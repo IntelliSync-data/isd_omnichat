@@ -21,8 +21,9 @@ jobs:
         key: ${{ secrets.BLOOMPOD_SSH_KEY }}
         script_stop: true
         script: |
-          # The repo is the module itself: the clone stays in addons-system,
-          # outside the addons path, and only the module is copied over
+          # Repo layout: the repo root IS the module (no subfolder)
+          # Clone : ~/addons-system/isd_omnichat  (outside the addons path)
+          # Addons: ~/custom-addons/isd_omnichat  (rsync without .git / .github)
           if [ ! -d ~/addons-system/isd_omnichat/.git ]; then
             mkdir -p ~/addons-system
             git clone --branch bloompod git@github.com:IntelliSync-data/isd_omnichat.git ~/addons-system/isd_omnichat
