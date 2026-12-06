@@ -344,9 +344,6 @@ class FacebookProvider(Provider):
         name = data.get('name') or ' '.join(filter(None, [data.get('first_name'), data.get('last_name')]))
         return {'name': name, 'avatar_url': data.get('profile_pic') or ''}
 
-    # What a page token needs for Omnichat: read and send messages, subscribe the page
-    REQUIRED_SCOPES = ('pages_messaging',)
-
     def test_connection(self):
         """Checks the page token through /debug_token with the app's own token. This needs no
         page permission at all, so a token made in the Messenger settings (which has only the
@@ -376,9 +373,8 @@ class FacebookProvider(Provider):
         page_id = str(info.get('profile_id') or '')
         if account.external_id and page_id and page_id != str(account.external_id):
             raise ProviderError('The token belongs to page %s, not to Page ID %s' % (page_id, account.external_id))
-        missing = [scope for scope in self.REQUIRED_SCOPES if scope not in (info.get('scopes') or [])]
-        if missing:
-            raise ProviderError('The token lacks the permission %s' % ', '.join(missing))
+        # No check on the permissions: with "Facebook Login for Business" a working token can
+        # list them elsewhere (granular_scopes) or not at all, so a missing one proves nothing
         if page_id and not account.external_id:
             account.external_id = page_id
         # The page name needs pages_read_engagement, which Omnichat does not otherwise use

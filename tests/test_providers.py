@@ -109,12 +109,15 @@ class TestProviders(OmnichatCase):
             self.assertEqual((call['input_token'], call['access_token']), ('pagetoken', 'fbapp|fbsecret'))
             net.on('/me', FakeResponse({'name': 'Language Readiness', 'id': 'page1'}))
             self.assertEqual(provider.test_connection(), 'Language Readiness')
+            # Facebook Login for Business: the permissions are not in "scopes"
+            net.on('/debug_token', FakeResponse({'data': dict(good, scopes=[], granular_scopes=[
+                {'scope': 'pages_messaging', 'target_ids': ['page1']}])}))
+            self.assertEqual(provider.test_connection(), 'Language Readiness')
             for data, error in [
                 (dict(good, is_valid=False, error={'message': 'Session has expired'}), 'expired'),
                 (dict(good, type='USER'), 'user token'),
                 (dict(good, app_id='other'), 'app other'),
                 (dict(good, profile_id='page2'), 'page page2'),
-                (dict(good, scopes=['pages_show_list']), 'pages_messaging'),
             ]:
                 net.on('/debug_token', FakeResponse({'data': data}))
                 with self.assertRaisesRegex(ProviderError, error):
