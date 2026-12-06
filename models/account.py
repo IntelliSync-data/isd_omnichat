@@ -4,8 +4,10 @@ import re
 import secrets
 from datetime import timedelta
 
+import pytz
+
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 from ..services.providers import PROVIDERS, ProviderError, get_provider
 
@@ -18,6 +20,7 @@ PLATFORMS = [
     ('telegram', 'Telegram'),
     ('shopee', 'Shopee'),
     ('tiktok', 'TikTok Shop'),
+    ('website', 'Website'),
 ]
 # Letter on the badge and colour of each platform, as in the desktop app
 PLATFORM_STYLE = {
@@ -27,6 +30,7 @@ PLATFORM_STYLE = {
     'telegram': ('Tg', '#2AABEE'),
     'shopee': ('S', '#EE4D2D'),
     'tiktok': ('T', '#111111'),
+    'website': ('Web', '#0EA5E9'),
 }
 SELLER_CENTERS = {
     'shopee': 'https://banhang.shopee.vn/',
@@ -107,6 +111,19 @@ class OmnichatAccount(models.Model):
     away_message = fields.Char(string='When No Agent Can Reply', translate=True,
                                help='Sent instead of an AI answer when AI cannot answer (no credit, an error)')
 
+    # Live chat hours
+    live_calendar_id = fields.Many2one(
+        'resource.calendar', string='Live Chat Hours',
+        help='When people answer. Outside these hours (and on the public holidays of this schedule) AI answers '
+             'everything, and a customer asking for a person is asked for their contact details instead. '
+             'Empty: someone is always there.')
+    offhours_message = fields.Char(
+        string='Outside Hours Reply', translate=True,
+        default=lambda self: _("We are outside working hours. Leave your name and phone number "
+                               "and we will call you back."),
+        help='Sent when a customer asks for a person outside live chat hours, or writes then '
+             'to an account without AI')
+
     conversation_ids = fields.One2many('omnichat.conversation', 'account_id')
     conversation_count = fields.Integer(compute='_compute_conversation_count')
     platform_letter = fields.Char(compute='_compute_style')
@@ -116,6 +133,13 @@ class OmnichatAccount(models.Model):
     _sql_constraints = [
         ('webhook_token_unique', 'unique(webhook_token)', 'The webhook address must be unique.'),
     ]
+
+    @api.constrains('platform', 'active')
+    def _check_one_website(self):
+        # AI Chatbot has one chat widget, so there is one website account to receive it
+        if self.filtered(lambda a: a.platform == 'website' and a.active) and \
+                self.search_count([('platform', '=', 'website')]) > 1:
+            raise ValidationError(_('There can be only one Website account: the AI Chatbot widget is one.'))
 
     @api.depends('webhook_token', 'platform')
     def _compute_webhook_url(self):
@@ -148,6 +172,8 @@ class OmnichatAccount(models.Model):
             self.seller_center_url = SELLER_CENTERS[self.platform]
         if self.platform == 'telegram' and not self.webhook_secret:
             self.webhook_secret = secrets.token_urlsafe(24)
+        if self.platform == 'website':
+            self.ai_enabled = True
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -160,12 +186,34 @@ class OmnichatAccount(models.Model):
                 vals['webhook_secret'] = secrets.token_urlsafe(24)
             if not vals.get('seller_center_url') and vals.get('platform') in SELLER_CENTERS:
                 vals['seller_center_url'] = SELLER_CENTERS[vals['platform']]
+            if vals.get('platform') == 'website':
+                # The widget is AI Chatbot itself: AI answers whenever a person is not
+                vals['ai_enabled'] = True
         return super().create(vals_list)
 
     def write(self, vals):
         if set(SECRET_FIELDS + ('app_id', 'external_id', 'platform')) & set(vals):
             vals.setdefault('state', 'draft')
         return super().write(vals)
+
+    # ------------------------------------------------------------ hours
+    def _omni_is_live_now(self, when=None):
+        """True when a person answers at this moment: inside the live chat hours, or no hours set."""
+        self.ensure_one()
+        calendar = self.sudo().live_calendar_id
+        if not calendar:
+            return True
+        start = pytz.utc.localize(when or fields.Datetime.now())
+        # Public holidays are the schedule's leaves without a resource: they are taken out here
+        intervals = calendar._work_intervals_batch(start, start + timedelta(minutes=1))[False]
+        return any(True for _interval in intervals)
+
+    @api.model
+    def _omni_website_account(self):
+        """The account that receives the AI Chatbot widget, when AI Chatbot is installed."""
+        if 'isd.ai.chatbot.conversation' not in self.env:
+            return self.browse()
+        return self.sudo().search([('platform', '=', 'website')], limit=1)
 
     # ------------------------------------------------------------ provider
     def _provider(self):

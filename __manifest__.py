@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Omnichat (by ISD)',
-    'version': '18.0.1.0.2',
+    'version': '18.0.1.1.0',
     'category': 'ISD Modules',
-    'summary': 'One inbox for Zalo OA, Facebook pages, WhatsApp, Telegram, Shopee and TikTok Shop, '
+    'summary': 'One inbox for Zalo OA, Facebook pages, WhatsApp, Telegram, Shopee, TikTok Shop and website chat, '
                'with quick replies, AI auto-reply and handoff to a person',
     'description': """
 Omnichat (by ISD)
 =================
 * Many accounts per platform: Zalo OA, Facebook page (Messenger), WhatsApp Business,
   Telegram bot, Shopee and TikTok Shop seller chat, each with its own webhook
+* Website chat: the AI Chatbot (by ISD) widget comes into the same inbox, and a visitor
+  can chat live with an agent
+* Live chat hours per account: outside them AI answers, and a customer asking for a
+  person leaves their contact details for a call back
 * One inbox: accounts on the left, conversations, chat; new messages arrive live
   with a sound and a desktop notification
 * Quick replies: type \\ in the chat box, pick one, and its text and up to 6 images go out
@@ -21,7 +25,7 @@ Omnichat (by ISD)
     'author': 'IntelliSyncData',
     'website': 'https://intellisyncdata.com',
     'license': 'LGPL-3',
-    'depends': ['base', 'mail', 'bus', 'web', 'contacts'],
+    'depends': ['base', 'mail', 'bus', 'web', 'contacts', 'resource'],
     'external_dependencies': {'python': ['requests']},
     'data': [
         'security/security.xml',

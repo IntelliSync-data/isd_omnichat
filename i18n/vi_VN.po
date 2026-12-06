@@ -96,6 +96,12 @@ msgid "AI gave no answer."
 msgstr "AI không đưa ra câu trả lời."
 
 #. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/conversation.py:0
+msgid "AI has not collected any contact details in this conversation."
+msgstr "AI chưa thu được thông tin liên hệ nào trong cuộc trò chuyện này."
+
+#. module: isd_omnichat
 #. odoo-javascript
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "AI is answering: click to take over"
@@ -180,6 +186,11 @@ msgstr "Có AI"
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "All accounts"
 msgstr "Tất cả tài khoản"
+
+#. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid "Always someone there"
+msgstr "Lúc nào cũng có người trực"
 
 #. module: isd_omnichat
 #: model_terms:ir.ui.view,arch_db:isd_omnichat.view_conversation_search
@@ -309,6 +320,15 @@ msgstr "Tài khoản kênh"
 #: model_terms:ir.ui.view,arch_db:isd_omnichat.view_partner_form_omnichat
 msgid "Chats"
 msgstr "Hội thoại"
+
+#. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid ""
+"Chats from the AI Chatbot widget come into this inbox. AI answers them; a visitor\n"
+"                                    who taps \"Talk to a person\" during live chat hours leaves their name and phone\n"
+"                                    number, and an agent takes the chat here. Outside the hours the details become a\n"
+"                                    lead to call back."
+msgstr "Tin nhắn từ khung chat AI Chatbot đổ về hộp thư này. AI trả lời; khách bấm \"Nói chuyện với người thật\" trong giờ chat trực tiếp sẽ để lại tên và số điện thoại, rồi nhân viên nhận chat tại đây. Ngoài giờ, thông tin đó thành lead để gọi lại."
 
 #. module: isd_omnichat
 #: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_conversation__color
@@ -454,6 +474,12 @@ msgstr "Thông báo màn hình đang tắt: bấm để bật"
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "Desktop notifications on: click to turn off"
 msgstr "Thông báo màn hình đang bật: bấm để tắt"
+
+#. module: isd_omnichat
+#. odoo-javascript
+#: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
+msgid "Details AI collected"
+msgstr "Thông tin AI đã thu"
 
 #. module: isd_omnichat
 #: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_message__direction
@@ -657,6 +683,11 @@ msgid "Install AI Chatbot (by ISD) to let AI answer new conversations."
 msgstr "Cài AI Chatbot (by ISD) để AI trả lời hội thoại mới."
 
 #. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid "Install AI Chatbot (by ISD): its chat widget is the website channel."
+msgstr "Hãy cài AI Chatbot (by ISD): khung chat của nó chính là kênh Website."
+
+#. module: isd_omnichat
 #. odoo-python
 #: code:addons/isd_omnichat/models/conversation.py:0
 msgid "Install CRM to create leads."
@@ -722,8 +753,20 @@ msgstr "Cập nhật lần cuối lúc"
 #. module: isd_omnichat
 #. odoo-javascript
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
+msgid "Lead:"
+msgstr "Lead:"
+
+#. module: isd_omnichat
+#. odoo-javascript
+#: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "Let AI answer"
 msgstr "Để AI trả lời"
+
+#. module: isd_omnichat
+#: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_account__live_calendar_id
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid "Live Chat Hours"
+msgstr "Giờ chat trực tiếp"
 
 #. module: isd_omnichat
 #. odoo-javascript
@@ -925,6 +968,11 @@ msgid "OA Secret Key"
 msgstr "OA Secret Key"
 
 #. module: isd_omnichat
+#: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_conversation__offhours_notice_at
+msgid "Offhours Notice At"
+msgstr "Lần báo ngoài giờ gần nhất"
+
+#. module: isd_omnichat
 #. odoo-javascript
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "Older messages"
@@ -1027,6 +1075,19 @@ msgstr "Mở trong hộp thư"
 #: model:ir.model.fields,help:isd_omnichat.field_omnichat_account__seller_center_url
 msgid "Opened by the \"Seller Center\" button, for Shopee and TikTok Shop"
 msgstr "Mở khi bấm nút \"Kênh Bán\", dành cho Shopee và TikTok Shop"
+
+#. module: isd_omnichat
+#: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_account__offhours_message
+msgid "Outside Hours Reply"
+msgstr "Tin nhắn ngoài giờ"
+
+#. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid ""
+"Outside these hours AI answers every message. A customer asking for a person is asked\n"
+"                                for their name and phone number, which become a lead. A chat an agent wrote in during\n"
+"                                the last 30 minutes stays with the agent."
+msgstr "Ngoài giờ này AI trả lời mọi tin nhắn. Khách xin gặp nhân viên sẽ được hỏi tên và số điện thoại, thông tin đó thành lead. Cuộc chat mà nhân viên vừa nhắn trong 30 phút qua vẫn để nhân viên tiếp."
 
 #. module: isd_omnichat
 #: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_quick_reply__user_id
@@ -1210,15 +1271,15 @@ msgid "Reopen"
 msgstr "Mở lại"
 
 #. module: isd_omnichat
-#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
-msgid "Save the account to get its webhook address."
-msgstr "Lưu tài khoản để có địa chỉ webhook."
-
-#. module: isd_omnichat
 #. odoo-javascript
 #: code:addons/isd_omnichat/static/src/inbox/inbox.xml:0
 msgid "Save"
 msgstr "Lưu"
+
+#. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid "Save the account to get its webhook address."
+msgstr "Lưu tài khoản để có địa chỉ webhook."
 
 #. module: isd_omnichat
 #. odoo-javascript
@@ -1275,6 +1336,13 @@ msgid ""
 "Sent instead of an AI answer when AI cannot answer (no credit, an error)"
 msgstr ""
 "Gửi thay câu trả lời của AI khi AI không trả lời được (hết credit, lỗi)"
+
+#. module: isd_omnichat
+#: model:ir.model.fields,help:isd_omnichat.field_omnichat_account__offhours_message
+msgid ""
+"Sent when a customer asks for a person outside live chat hours, or writes "
+"then to an account without AI"
+msgstr "Gửi khi khách xin gặp nhân viên ngoài giờ chat trực tiếp, hoặc khi khách nhắn vào tài khoản không bật AI lúc ngoài giờ"
 
 #. module: isd_omnichat
 #: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_account__sequence
@@ -1445,6 +1513,12 @@ msgstr "Kết nối thất bại: %s"
 #. module: isd_omnichat
 #. odoo-python
 #: code:addons/isd_omnichat/models/conversation.py:0
+msgid "The customer asked for a person outside live chat hours."
+msgstr "Khách xin gặp nhân viên ngoài giờ chat trực tiếp."
+
+#. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/conversation.py:0
 msgid "The customer asked for a person."
 msgstr "Khách xin gặp nhân viên."
 
@@ -1491,9 +1565,35 @@ msgstr ""
 "Không làm mới được token. Kiểm tra lại thông tin app và refresh token."
 
 #. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/conversation.py:0
+msgid "The visitor left their details and wants to chat with a person."
+msgstr "Khách đã để lại thông tin và muốn chat với nhân viên."
+
+#. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/conversation.py:0
+msgid ""
+"The visitor left their details outside live chat hours: call them back."
+msgstr "Khách để lại thông tin ngoài giờ chat trực tiếp: hãy gọi lại cho khách."
+
+#. module: isd_omnichat
 #: model:ir.model.constraint,message:isd_omnichat.constraint_omnichat_account_webhook_token_unique
 msgid "The webhook address must be unique."
 msgstr "Địa chỉ webhook không được trùng."
+
+#. module: isd_omnichat
+#: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
+msgid ""
+"The widget's look and its embed code are in AI Chatbot &gt; Configuration "
+"&gt; Settings."
+msgstr "Giao diện khung chat và mã nhúng nằm ở AI Chatbot &gt; Cấu hình &gt; Thiết lập."
+
+#. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/account.py:0
+msgid "There can be only one Website account: the AI Chatbot widget is one."
+msgstr "Chỉ được có một tài khoản Website: AI Chatbot chỉ có một khung chat."
 
 #. module: isd_omnichat
 #. odoo-python
@@ -1560,6 +1660,20 @@ msgid "Verify Token"
 msgstr "Verify Token"
 
 #. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/account.py:0
+msgid ""
+"We are outside working hours. Leave your name and phone number and we will "
+"call you back."
+msgstr "Hiện đang ngoài giờ làm việc. Anh/chị để lại tên và số điện thoại, bên em sẽ gọi lại ạ."
+
+#. module: isd_omnichat
+#. odoo-python
+#: code:addons/isd_omnichat/models/conversation.py:0
+msgid "Web visitor"
+msgstr "Khách web"
+
+#. module: isd_omnichat
 #: model_terms:ir.ui.view,arch_db:isd_omnichat.view_account_form
 msgid "Webhook"
 msgstr "Webhook"
@@ -1605,6 +1719,11 @@ msgstr ""
 "gửi"
 
 #. module: isd_omnichat
+#: model:ir.model.fields.selection,name:isd_omnichat.selection__omnichat_account__platform__website
+msgid "Website"
+msgstr "Website"
+
+#. module: isd_omnichat
 #: model:ir.model.fields.selection,name:isd_omnichat.selection__omnichat_account__platform__whatsapp
 msgid "WhatsApp"
 msgstr "WhatsApp"
@@ -1613,6 +1732,19 @@ msgstr "WhatsApp"
 #: model:ir.model.fields,field_description:isd_omnichat.field_omnichat_account__away_message
 msgid "When No Agent Can Reply"
 msgstr "Khi AI không trả lời được"
+
+#. module: isd_omnichat
+#: model:ir.model.fields,help:isd_omnichat.field_omnichat_account__live_calendar_id
+msgid ""
+"When people answer. Outside these hours (and on the public holidays of this "
+"schedule) AI answers everything, and a customer asking for a person is asked"
+" for their contact details instead. Empty: someone is always there."
+msgstr "Khung giờ có nhân viên trả lời. Ngoài giờ này (và các ngày nghỉ lễ của lịch) AI trả lời hết, khách xin gặp nhân viên sẽ được mời để lại thông tin liên hệ. Để trống: lúc nào cũng có người trực."
+
+#. module: isd_omnichat
+#: model:ir.model.fields,help:isd_omnichat.field_omnichat_conversation__offhours_notice_at
+msgid "When the \"outside hours\" reply was last sent"
+msgstr "Lần cuối gửi tin nhắn ngoài giờ"
 
 #. module: isd_omnichat
 #: model:ir.model.fields,help:isd_omnichat.field_omnichat_account__user_ids

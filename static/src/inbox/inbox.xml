@@ -175,6 +175,14 @@
                                 <t t-if="conv.phone"> · <t t-esc="conv.phone"/></t>
                                 <t t-if="conv.partner_name"> · <i class="fa fa-address-card-o"/> <t t-esc="conv.partner_name"/></t>
                             </div>
+                            <div t-if="conv.ai_lead" class="o_oc_chat_sub text-truncate" title="Details AI collected">
+                                <i class="fa fa-id-card-o me-1"/>Lead: <t t-esc="conv.ai_lead.name"/>
+                                <t t-if="conv.ai_lead.phone"> · <t t-esc="conv.ai_lead.phone"/></t>
+                                <t t-if="conv.ai_lead.email"> · <t t-esc="conv.ai_lead.email"/></t>
+                                <t t-if="conv.ai_lead.topic"> · <t t-esc="conv.ai_lead.topic"/></t>
+                                <a t-if="conv.ai_lead.can_open" href="#" class="ms-1"
+                                   t-on-click.prevent="() => this.openAction('action_open_ai_lead')">Open</a>
+                            </div>
                         </div>
                         <div class="o_oc_chat_tools">
                             <t t-if="conv.ai_available">

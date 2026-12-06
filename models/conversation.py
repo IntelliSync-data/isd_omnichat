@@ -15,6 +15,10 @@ _logger = logging.getLogger(__name__)
 
 MAX_DOWNLOAD = 20 * 1024 * 1024
 PROFILE_RETRY = timedelta(minutes=10)
+# An agent who wrote this recently is still in the conversation, even after hours
+AGENT_ACTIVE = timedelta(minutes=30)
+# The "outside hours" reply goes out at most this often to a customer who keeps writing
+OFFHOURS_REPEAT = timedelta(hours=12)
 AVATAR_COLORS = ['#2563EB', '#16A34A', '#9333EA', '#EA580C', '#0891B2', '#DB2777', '#4F46E5', '#CA8A04']
 AI_SOURCES = {'zalo': 'zalo', 'facebook': 'facebook'}
 # Asking for a person, on top of the "Talk to a person" button and AI Chatbot's own phrases
@@ -70,6 +74,7 @@ class OmnichatConversation(models.Model):
     profile_checked_at = fields.Datetime(copy=False)
     profile_error = fields.Char(string='Profile Error', copy=False,
                                 help='Why the platform did not give the customer name and avatar')
+    offhours_notice_at = fields.Datetime(copy=False, help='When the "outside hours" reply was last sent')
     initials = fields.Char(compute='_compute_initials')
     color = fields.Char(compute='_compute_initials')
 
@@ -302,15 +307,57 @@ class OmnichatConversation(models.Model):
 
     def _omni_after_inbound(self, ev, message):
         self.ensure_one()
+        account = self.account_id
+        live = account._omni_is_live_now()
+        if self.mode == 'human' and not live and not self._omni_agent_active():
+            # Outside live chat hours with no agent in the middle of it: AI answers,
+            # or without AI the customer learns when someone will be back
+            if account.ai_enabled and account.ai_available:
+                self.sudo().mode = 'ai'
+            else:
+                self._omni_offhours_notice()
         if self.mode == 'ai':
             if self._omni_is_handoff(ev):
-                self._omni_handoff(reply=True)
+                if live:
+                    self._omni_handoff(reply=True)
+                else:
+                    self._omni_offhours_handoff()
             elif not (ev.get('text') or '').strip():
                 # A photo or a file: AI cannot read it, a person can
-                self._omni_handoff(reply=False)
+                if live:
+                    self._omni_handoff(reply=False)
+                else:
+                    self._omni_offhours_notice()
             else:
                 self._omni_ai_reply(ev['text'])
         self._omni_notify(message=message, inbound=True)
+
+    def _omni_agent_active(self):
+        """An agent wrote in this conversation in the last half hour."""
+        self.ensure_one()
+        return bool(self.env['omnichat.message'].sudo().search_count([
+            ('conversation_id', '=', self.id), ('author_kind', '=', 'agent'),
+            ('date', '>=', fields.Datetime.now() - AGENT_ACTIVE)], limit=1))
+
+    def _omni_offhours_notice(self, force=False):
+        """Tell the customer nobody is there now; once in a while, not on every message."""
+        self.ensure_one()
+        message = self.account_id.offhours_message
+        last = self.offhours_notice_at
+        if not message or (not force and last and fields.Datetime.now() - last < OFFHOURS_REPEAT):
+            return
+        self.sudo().offhours_notice_at = fields.Datetime.now()
+        self._omni_send_quietly(message)
+
+    def _omni_offhours_handoff(self):
+        """Asked for a person outside the hours: ask for contact details, AI keeps answering."""
+        self.ensure_one()
+        self._omni_offhours_notice(force=True)
+        chat = self._omni_ai_conversation()
+        if chat and chat.lead_state != 'done':
+            # The name and phone number in the next message become a lead
+            chat.lead_state = 'collecting'
+        self._omni_add_note(_('The customer asked for a person outside live chat hours.'))
 
     def _omni_handoff(self, reply=True):
         self.ensure_one()
@@ -333,6 +380,7 @@ class OmnichatConversation(models.Model):
                 if not answer:
                     raise UserError(_('AI gave no answer.'))
                 self._omni_send(answer, author='bot', buttons=buttons, raise_on_error=True)
+            self._omni_sync_lead()
         except Exception as error:  # noqa: BLE001 - whatever happened, a person answers instead
             _logger.info('isd_omnichat: AI reply failed on conversation %s: %s', self.id, error)
             self.sudo().mode = 'human'
@@ -341,14 +389,51 @@ class OmnichatConversation(models.Model):
                 self._omni_send_quietly(account.away_message)
 
     def _omni_ai_answer(self, text):
-        if 'isd.ai.chatbot.conversation' not in self.env:
+        chat = self._omni_ai_conversation()
+        if not chat:
             return ''
         from odoo.addons.isd_ai_chatbot.services.engine import ChatEngine
-        env = self.env(su=True)
-        ai_conv = env['isd.ai.chatbot.conversation']._get_or_create(
-            'omnichat:%s' % self.id, AI_SOURCES.get(self.platform, 'api'))
-        result = ChatEngine(env).reply(ai_conv, text[:1000])
+        result = ChatEngine(self.env(su=True)).reply(chat, text[:1000])
         return strip_markdown(result.get('reply') or '')
+
+    def _omni_ai_conversation(self, create=True):
+        """The AI Chatbot conversation behind this one: its history, and the lead AI collects."""
+        self.ensure_one()
+        if 'isd.ai.chatbot.conversation' not in self.env:
+            return None
+        Chat = self.env['isd.ai.chatbot.conversation'].sudo()
+        if self.platform == 'website':
+            # The widget's own conversation: the customer id is the browser's session id
+            return Chat.search([('session_id', '=', self.external_user_id)], order='id desc', limit=1) or None
+        session = 'omnichat:%s' % self.id
+        if not create:
+            return Chat.search([('session_id', '=', session)], order='id desc', limit=1) or None
+        return Chat._get_or_create(session, AI_SOURCES.get(self.platform, 'api'))
+
+    def _omni_ai_lead(self):
+        chat = self._omni_ai_conversation(create=False)
+        return chat.lead_id if chat else None
+
+    def _omni_sync_lead(self):
+        """Details AI collected (name, phone) go on the conversation and find the contact."""
+        self.ensure_one()
+        lead = self._omni_ai_lead()
+        if not lead:
+            return
+        values = {}
+        if lead.phone and not self.phone:
+            values['phone'] = lead.phone
+        if lead.name and lead.name not in (lead.phone, lead.email) and (
+                self.profile_pending or self.platform == 'website'):
+            values.update(name=lead.name, profile_pending=False)
+        if not self.partner_id:
+            partner = lead.partner_id or self._omni_find_partner(lead.phone)
+            if not partner and lead.email:
+                partner = self.env['res.partner'].sudo().search([('email', '=ilike', lead.email)], limit=1)
+            if partner:
+                values['partner_id'] = partner.id
+        if values:
+            self.sudo().write(values)
 
     def _omni_send_quietly(self, text):
         """A courtesy message (handoff, away): never charged, never blocks."""
@@ -493,10 +578,18 @@ class OmnichatConversation(models.Model):
             'crm': 'crm.lead' in self.env,
             'crm_lead_id': self.crm_lead_id or False,
             'window_note': self._omni_window_note(),
+            'ai_lead': self._omni_ai_lead_data(),
             'seller_center_url': self.account_id.seller_center_url or '',
         })
         return {'conversation': header, 'has_more': has_more,
                 'messages': [m._inbox_data() for m in reversed(messages[:limit])]}
+
+    def _omni_ai_lead_data(self):
+        lead = self._omni_ai_lead()
+        if not lead:
+            return False
+        return {'id': lead.id, 'name': lead.name or '', 'phone': lead.phone or '', 'email': lead.email or '',
+                'topic': lead.topic or '', 'can_open': lead.with_env(self.env).has_access('read')}
 
     def _omni_window_note(self):
         """Facebook and WhatsApp only let a business answer within 24 hours of the customer's last message."""
@@ -595,6 +688,11 @@ class OmnichatConversation(models.Model):
             raise UserError(_('Install CRM to create leads.'))
         Lead = self.env['crm.lead']
         lead = self.crm_lead_id and Lead.browse(self.crm_lead_id).exists()
+        ai_lead = self._omni_ai_lead()
+        if not lead and ai_lead:
+            # AI already took the name, phone and topic: its lead goes to CRM with them
+            lead = ai_lead._create_crm_lead()
+            self.sudo().crm_lead_id = lead.id
         if not lead:
             lines = []
             for message in self.message_ids.sorted('id')[-30:]:
@@ -613,6 +711,90 @@ class OmnichatConversation(models.Model):
             self.sudo().crm_lead_id = lead.id
         return {'type': 'ir.actions.act_window', 'res_model': 'crm.lead', 'res_id': lead.id,
                 'view_mode': 'form', 'views': [(False, 'form')], 'target': 'current'}
+
+    def action_open_ai_lead(self):
+        self.ensure_one()
+        lead = self._omni_ai_lead()
+        if not lead:
+            raise UserError(_('AI has not collected any contact details in this conversation.'))
+        lead.with_env(self.env).check_access('read')
+        return {'type': 'ir.actions.act_window', 'res_model': lead._name, 'res_id': lead.id,
+                'view_mode': 'form', 'views': [(False, 'form')], 'target': 'current'}
+
+    # ============================================================== website
+    # Called by AI Chatbot's widget routes when Omnichat is installed. The widget
+    # keeps its own conversation (and AI); these mirror it into the inbox and
+    # tell the widget when a person answers instead of AI.
+    @api.model
+    def _website_conversation(self, chat, create=True):
+        account = self.env['omnichat.account']._omni_website_account()
+        if not account or not chat:
+            return self.browse()
+        conv = self.sudo().search([('account_id', '=', account.id), ('external_user_id', '=', chat.session_id)],
+                                  limit=1)
+        if conv or not create:
+            return conv
+        return self.sudo().create({
+            'account_id': account.id,
+            'external_user_id': chat.session_id,
+            'name': chat.lead_name or '%s %s' % (_('Web visitor'), chat.session_id[-4:].upper()),
+            'phone': chat.lead_phone or False,
+            'mode': 'ai',
+        })
+
+    @api.model
+    def _website_live_available(self):
+        """A person can take a website chat now."""
+        account = self.env['omnichat.account']._omni_website_account()
+        return bool(account) and account._omni_is_live_now()
+
+    @api.model
+    def _website_is_live(self, chat):
+        """A person, not AI, is answering this visitor."""
+        conv = self._website_conversation(chat, create=False)
+        return bool(conv) and conv.mode == 'human'
+
+    @api.model
+    def _website_inbound(self, chat, text):
+        """A visitor's message. True when a person answers it, False when AI should."""
+        conv = self._website_conversation(chat)
+        if not conv:
+            return False
+        message = conv._omni_add_message('in', providers.event(user_id=chat.session_id, text=text))
+        if conv.mode == 'human' and not conv.account_id._omni_is_live_now() and not conv._omni_agent_active():
+            conv.sudo().mode = 'ai'
+        conv._omni_notify(message=message, inbound=True)
+        return conv.mode == 'human'
+
+    @api.model
+    def _website_ai_replied(self, chat, reply):
+        """Show AI's answer in the inbox too. The widget already has it."""
+        conv = self._website_conversation(chat, create=False)
+        if not conv or not reply:
+            return
+        message = self.env['omnichat.message'].sudo().create({
+            'conversation_id': conv.id, 'direction': 'out', 'author_kind': 'bot',
+            'body': strip_markdown(reply), 'state': 'sent', 'msg_type': 'text'})
+        conv._omni_touch(message)
+        conv._omni_notify(message=message)
+
+    @api.model
+    def _website_lead(self, chat, lead):
+        """The visitor gave their details. In live chat hours a person takes the chat: True."""
+        conv = self._website_conversation(chat)
+        if not conv:
+            return False
+        conv._omni_sync_lead()
+        if not conv.partner_id and lead:
+            conv.sudo().partner_id = lead.sudo()._find_or_create_partner()
+        live = conv.account_id._omni_is_live_now()
+        if live:
+            conv.sudo().write({'mode': 'human', 'state': 'new' if conv.state == 'done' else conv.state})
+            conv._omni_add_note(_('The visitor left their details and wants to chat with a person.'))
+        else:
+            conv._omni_add_note(_('The visitor left their details outside live chat hours: call them back.'))
+        conv._omni_notify(inbound=True)
+        return live
 
     def action_open_inbox(self):
         self.ensure_one()

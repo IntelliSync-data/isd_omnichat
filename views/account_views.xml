@@ -40,7 +40,7 @@
                             <field name="active" invisible="1"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
-                        <group string="Webhook">
+                        <group string="Webhook" invisible="platform == 'website'">
                             <!-- The address only answers once the account is saved: until then
                                  the platform's check would get a 404 -->
                             <div colspan="2" class="text-muted small mb-2" invisible="id">
@@ -57,6 +57,21 @@
                     </group>
                     <notebook>
                         <page string="Connection" name="connection">
+                            <!-- Website: the AI Chatbot widget -->
+                            <div invisible="platform != 'website'">
+                                <div class="alert alert-warning" role="alert" invisible="ai_available">
+                                    Install AI Chatbot (by ISD): its chat widget is the website channel.
+                                </div>
+                                <p>
+                                    Chats from the AI Chatbot widget come into this inbox. AI answers them; a visitor
+                                    who taps "Talk to a person" during live chat hours leaves their name and phone
+                                    number, and an agent takes the chat here. Outside the hours the details become a
+                                    lead to call back.
+                                </p>
+                                <p class="text-muted">
+                                    The widget's look and its embed code are in AI Chatbot &gt; Configuration &gt; Settings.
+                                </p>
+                            </div>
                             <!-- Zalo OA -->
                             <group invisible="platform != 'zalo'">
                                 <group>
@@ -137,7 +152,18 @@
                                 </group>
                             </group>
                         </page>
-                        <page string="AI Auto-Reply" name="ai">
+                        <page string="Live Chat Hours" name="hours">
+                            <group>
+                                <field name="live_calendar_id" placeholder="Always someone there"/>
+                                <field name="offhours_message" invisible="not live_calendar_id or platform == 'website'"/>
+                            </group>
+                            <div class="text-muted" invisible="not live_calendar_id">
+                                Outside these hours AI answers every message. A customer asking for a person is asked
+                                for their name and phone number, which become a lead. A chat an agent wrote in during
+                                the last 30 minutes stays with the agent.
+                            </div>
+                        </page>
+                        <page string="AI Auto-Reply" name="ai" invisible="platform == 'website'">
                             <div class="alert alert-info" role="alert" invisible="ai_available">
                                 Install AI Chatbot (by ISD) to let AI answer new conversations.
                             </div>

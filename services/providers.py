@@ -764,8 +764,48 @@ class TikTokProvider(Provider):
         return shop.get('name') or 'OK'
 
 
+# ---------------------------------------------------------------- Website
+class WebsiteProvider(Provider):
+    """The AI Chatbot chat widget. Nothing goes over the network: the visitor's messages
+    arrive from AI Chatbot's own routes, and an answer is written into the AI Chatbot
+    conversation, where the widget picks it up."""
+    platform = 'website'
+
+    def verify(self, raw, headers, url):
+        return False
+
+    def parse(self, payload):
+        return []
+
+    def _visitor_chat(self, conversation):
+        env = conversation.env
+        if 'isd.ai.chatbot.conversation' not in env:
+            raise ProviderError('AI Chatbot (by ISD) is not installed')
+        chat = env['isd.ai.chatbot.conversation'].sudo().search(
+            [('session_id', '=', conversation.external_user_id)], order='id desc', limit=1)
+        if not chat:
+            raise ProviderError('The visitor started a new chat on the website')
+        return chat
+
+    def send_text(self, conversation, text, buttons=None):
+        return 'web:%s' % self._visitor_chat(conversation)._log_message('agent', text).id
+
+    def send_attachment(self, conversation, attachment):
+        chat = self._visitor_chat(conversation)
+        token = attachment.sudo().generate_access_token()[0]
+        base = (conversation.env['ir.config_parameter'].sudo().get_param('web.base.url') or '').rstrip('/')
+        url = '%s/web/content/%s?access_token=%s' % (base, attachment.id, token)
+        return 'web:%s' % chat._log_message('agent', '%s\n%s' % (attachment.name, url)).id
+
+    def test_connection(self):
+        if 'isd.ai.chatbot.conversation' not in self.account.env:
+            raise ProviderError('Install AI Chatbot (by ISD): its chat widget is the website channel')
+        return 'OK'
+
+
 PROVIDERS = {cls.platform: cls for cls in (
-    ZaloProvider, FacebookProvider, WhatsAppProvider, TelegramProvider, ShopeeProvider, TikTokProvider)}
+    ZaloProvider, FacebookProvider, WhatsAppProvider, TelegramProvider, ShopeeProvider, TikTokProvider,
+    WebsiteProvider)}
 
 
 def get_provider(account):
